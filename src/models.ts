@@ -1,14 +1,50 @@
+/**
+ * `agy models` prints one tab-separated `<id>\t<Display Name>` row per model,
+ * preceded by a human-readable status line that is not a model at all:
+ *
+ *     Fetching available models...
+ *     gemini-3.1-pro-high\tGemini 3.1 Pro (High)
+ *
+ * Both columns are registered so callers may name a model either way — the agy
+ * CLI accepts both. Taking the row verbatim instead would make every lookup miss,
+ * silently degrading every request to agy's own default and rejecting explicit
+ * model names that the accompanying "available models" list shows as available.
+ *
+ * Older agy builds print bare model names with no tab; those are still parsed
+ * one-per-line. The status line is dropped only in the tabular case, where a
+ * row without a tab is unambiguously not a model.
+ */
 export function parseModels(output: string): string[] {
-  return output
+  const rows = output
     .split("\n")
     .map((l) => l.trim().replace(/\s*\(current\)$/, ""))
     .filter((l) => l.length > 0);
+
+  const tabular = rows.some((r) => r.includes("\t"));
+  if (!tabular) return rows;
+
+  const names: string[] = [];
+  for (const row of rows) {
+    if (!row.includes("\t")) continue;
+    for (const column of row.split(/\t+/)) {
+      const name = column.trim();
+      if (name) names.push(name);
+    }
+  }
+  return names;
 }
 
 export interface ResolveOptions {
   explicit?: string;
   chain: string[];
   defaultModel?: string;
+  /**
+   * Pins every tool to one model, ahead of its preference chain. Unlike
+   * `defaultModel` (a last-resort fallback), this wins whenever it is available,
+   * with the chain kept behind it for fail-over. A per-request `explicit` model
+   * still outranks it.
+   */
+  forcedModel?: string;
 }
 
 export interface Resolution {
@@ -70,13 +106,16 @@ export class ModelRegistry {
         note: "could not list agy models; using agy's own default model",
       };
     }
-    const models = opts.chain.filter((m) => available.includes(m));
+    let models = opts.chain.filter((m) => available.includes(m));
     if (
       opts.defaultModel &&
       available.includes(opts.defaultModel) &&
       !models.includes(opts.defaultModel)
     ) {
       models.push(opts.defaultModel);
+    }
+    if (opts.forcedModel && available.includes(opts.forcedModel)) {
+      models = [opts.forcedModel, ...models.filter((m) => m !== opts.forcedModel)];
     }
     if (models.length === 0) {
       return {

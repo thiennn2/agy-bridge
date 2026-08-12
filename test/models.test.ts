@@ -6,6 +6,12 @@ Gemini 3.5 Flash (High)
 Gemini 3.1 Pro (High)
 `;
 
+// What `agy models` actually prints: a status line, then `<id>\t<Display Name>` rows.
+const TABULAR_LISTING = `Fetching available models...
+gemini-3.6-flash-high\tGemini 3.6 Flash (High)
+gemini-3.1-pro-high\tGemini 3.1 Pro (High)
+`;
+
 describe("parseModels", () => {
   it("returns one trimmed model per non-empty line", () => {
     expect(parseModels(LISTING)).toEqual([
@@ -19,6 +25,19 @@ describe("parseModels", () => {
     expect(parseModels("Claude Opus 4.6 (Thinking) (current)\n")).toEqual([
       "Claude Opus 4.6 (Thinking)",
     ]);
+  });
+
+  it("registers both the id and the display name of tab-separated rows", () => {
+    expect(parseModels(TABULAR_LISTING)).toEqual([
+      "gemini-3.6-flash-high",
+      "Gemini 3.6 Flash (High)",
+      "gemini-3.1-pro-high",
+      "Gemini 3.1 Pro (High)",
+    ]);
+  });
+
+  it("drops the status line that precedes tab-separated rows", () => {
+    expect(parseModels(TABULAR_LISTING)).not.toContain("Fetching available models...");
   });
 });
 
@@ -51,6 +70,51 @@ describe("ModelRegistry.resolve", () => {
     const r = await registry(LISTING).resolve({
       chain: ["Gemini 9.9 Ultra"],
       defaultModel: "Gemini 3.5 Flash (Medium)",
+    });
+    expect(r.model).toBe("Gemini 3.5 Flash (Medium)");
+  });
+
+  it("resolves a model named by its id when the listing is tabular", async () => {
+    const r = await registry(TABULAR_LISTING).resolve({
+      explicit: "gemini-3.6-flash-high",
+      chain: [],
+    });
+    expect(r.model).toBe("gemini-3.6-flash-high");
+  });
+
+  it("forcedModel outranks the chain but keeps it as fail-over", async () => {
+    const r = await registry(LISTING).resolveChain({
+      chain: ["Gemini 3.5 Flash (Medium)", "Gemini 3.5 Flash (High)"],
+      forcedModel: "Gemini 3.1 Pro (High)",
+    });
+    expect(r.models).toEqual([
+      "Gemini 3.1 Pro (High)",
+      "Gemini 3.5 Flash (Medium)",
+      "Gemini 3.5 Flash (High)",
+    ]);
+  });
+
+  it("forcedModel does not duplicate a chain entry", async () => {
+    const r = await registry(LISTING).resolveChain({
+      chain: ["Gemini 3.5 Flash (Medium)", "Gemini 3.1 Pro (High)"],
+      forcedModel: "Gemini 3.1 Pro (High)",
+    });
+    expect(r.models).toEqual(["Gemini 3.1 Pro (High)", "Gemini 3.5 Flash (Medium)"]);
+  });
+
+  it("an unavailable forcedModel is ignored rather than breaking the chain", async () => {
+    const r = await registry(LISTING).resolveChain({
+      chain: ["Gemini 3.5 Flash (High)"],
+      forcedModel: "Gemini 9.9 Ultra",
+    });
+    expect(r.models).toEqual(["Gemini 3.5 Flash (High)"]);
+  });
+
+  it("an explicit per-request model still outranks forcedModel", async () => {
+    const r = await registry(LISTING).resolve({
+      explicit: "Gemini 3.5 Flash (Medium)",
+      chain: ["Gemini 3.5 Flash (High)"],
+      forcedModel: "Gemini 3.1 Pro (High)",
     });
     expect(r.model).toBe("Gemini 3.5 Flash (Medium)");
   });
