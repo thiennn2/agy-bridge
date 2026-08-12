@@ -10,7 +10,10 @@ export interface Config {
    */
   perToolTimeouts: Record<string, number>;
   maxOutputChars: number;
+  /** Last-resort model when no entry of a tool's preference chain is available. */
   defaultModel: string | undefined;
+  /** Pins every tool to one model ahead of its chain; a per-request model still wins. */
+  forcedModel: string | undefined;
   skipPermissions: boolean;
   sandbox: boolean;
   onFailure: "strict" | "fallback";
@@ -41,6 +44,7 @@ export function loadConfig(env: Record<string, string | undefined> = process.env
     perToolTimeouts: loadPerToolTimeouts(env),
     maxOutputChars: positiveInt(env.AGY_MAX_OUTPUT_CHARS, 50_000),
     defaultModel: env.AGY_DEFAULT_MODEL || undefined,
+    forcedModel: env.AGY_MODEL || undefined,
     skipPermissions: env.AGY_SKIP_PERMISSIONS !== "false",
     sandbox: env.AGY_SANDBOX === "true",
     onFailure: env.AGY_ON_FAILURE === "strict" ? "strict" : "fallback",

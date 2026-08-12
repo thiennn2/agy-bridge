@@ -42,6 +42,7 @@ export function createToolHandler(
             explicit: args.model as string | undefined,
             chain: tool.chain,
             defaultModel: cfg.defaultModel,
+            forcedModel: cfg.forcedModel,
           });
 
       const attempts: string[] = [];

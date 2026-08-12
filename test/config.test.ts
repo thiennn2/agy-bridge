@@ -11,6 +11,7 @@ describe("loadConfig", () => {
       perToolTimeouts: {},
       maxOutputChars: 50_000,
       defaultModel: undefined,
+      forcedModel: undefined,
       skipPermissions: true,
       sandbox: false,
       onFailure: "fallback",
@@ -23,6 +24,7 @@ describe("loadConfig", () => {
       AGY_TIMEOUT: "300",
       AGY_MAX_OUTPUT_CHARS: "1000",
       AGY_DEFAULT_MODEL: "Gemini 3.1 Pro (High)",
+      AGY_MODEL: "Gemini 3.6 Flash (High)",
       AGY_SKIP_PERMISSIONS: "false",
       AGY_SANDBOX: "true",
     });
@@ -31,6 +33,7 @@ describe("loadConfig", () => {
     expect(c.timeoutExplicit).toBe(true);
     expect(c.maxOutputChars).toBe(1000);
     expect(c.defaultModel).toBe("Gemini 3.1 Pro (High)");
+    expect(c.forcedModel).toBe("Gemini 3.6 Flash (High)");
     expect(c.skipPermissions).toBe(false);
     expect(c.sandbox).toBe(true);
   });

@@ -13,6 +13,7 @@ const cfg: Config = {
   perToolTimeouts: {},
   maxOutputChars: 50_000,
   defaultModel: undefined,
+  forcedModel: undefined,
   skipPermissions: true,
   sandbox: false,
   onFailure: "fallback",

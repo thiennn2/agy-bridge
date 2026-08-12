@@ -95,6 +95,18 @@ Every response ends with a footer:
 
 On first use the bridge runs `agy models` (cached for the process lifetime) and picks the first available model in the tool's preference chain. If none is available it falls back to `AGY_DEFAULT_MODEL`, and finally to agy's own default. agy silently ignores unknown `--model` values, so the bridge validates names up front instead of letting requests land on the wrong model.
 
+`agy models` prints `<id>\t<Display Name>` rows and both columns are registered, so a model may be named either way — `gemini-3.1-pro-high` or `Gemini 3.1 Pro (High)` — in `AGY_MODEL`, `AGY_DEFAULT_MODEL`, or a per-request `model` argument.
+
+Precedence, highest first:
+
+1. the `model` argument on a single tool call
+2. `AGY_MODEL` — pins every tool to one model, with the tool's chain kept behind it for fail-over
+3. the tool's built-in preference chain
+4. `AGY_DEFAULT_MODEL` — last resort when no chain entry is available
+5. agy's own default
+
+An `AGY_MODEL` that is not in the listing is ignored rather than fatal, so a stale pin degrades to normal chain routing instead of breaking every call.
+
 ### Quota-aware failover
 
 agy never surfaces quota exhaustion in print mode — it silently retries the 429 until its print-timeout, then exits 0 with empty output, which used to look like an indefinite hang. The bridge now watches each run's log file (via `--log-file`) and on `RESOURCE_EXHAUSTED (code 429)`:
@@ -124,6 +136,7 @@ All optional, via environment variables:
 | `AGY_TIMEOUT`          | per-tool   | Seconds; overrides all per-tool timeouts at once (see above), passed as `--print-timeout`, enforced with a 15s kill grace |
 | `AGY_TIMEOUT_<TOOL>`   | per-tool   | Seconds; overrides the timeout for a single tool only, e.g. `AGY_TIMEOUT_DEEP_SEARCH=300`. Wins over `AGY_TIMEOUT`        |
 | `AGY_MAX_OUTPUT_CHARS` | `50000`    | Truncation cap for tool output                                                                                            |
+| `AGY_MODEL`            | unset      | Pins every tool to this model, ahead of its preference chain; a per-request `model` argument still wins                   |
 | `AGY_DEFAULT_MODEL`    | unset      | Fallback model when no chain entry is available                                                                           |
 | `AGY_SKIP_PERMISSIONS` | `true`     | Pass `--dangerously-skip-permissions` to agy                                                                              |
 | `AGY_SANDBOX`          | `false`    | Run agy with `--sandbox`                                                                                                  |
